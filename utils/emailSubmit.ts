@@ -4,11 +4,11 @@ import { EMAIL_RECIPIENT } from '../constants';
 
 export type EmailStatus = 'sent' | 'saved' | 'cancelled' | 'unavailable' | 'error';
 
-/**
- * Opens the native mail app with the capture evidence pre-filled.
- * Attaches the captured image and includes QR data + timestamp in the body.
- */
-export async function submitViaEmail(result: CaptureResult): Promise<EmailStatus> {
+export async function submitViaEmail(
+  result: CaptureResult,
+  shopperId: string,
+  siteId: string
+): Promise<EmailStatus> {
   const isAvailable = await MailComposer.isAvailableAsync();
   if (!isAvailable) {
     return 'unavailable';
@@ -36,6 +36,9 @@ export async function submitViaEmail(result: CaptureResult): Promise<EmailStatus
     'QR CAPTURE EVIDENCE REPORT',
     '===========================',
     '',
+    `Shopper ID:      ${shopperId}`,
+    `Site ID:         ${siteId}`,
+    '',
     `Captured:        ${formattedDate}`,
     `QR Code Data:    ${qrData}`,
     locationLine,
@@ -48,7 +51,7 @@ export async function submitViaEmail(result: CaptureResult): Promise<EmailStatus
   try {
     const composeResult = await MailComposer.composeAsync({
       recipients: [EMAIL_RECIPIENT],
-      subject: `[EverPass Evidence] QR Capture —  ${formattedDate}`,
+      subject: `[EverPass Evidence] QR Capture — Shopper ${shopperId} — ${formattedDate}`,
       body,
       attachments: [imageUri],
     });
