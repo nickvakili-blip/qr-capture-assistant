@@ -6,6 +6,8 @@ import {
   StyleSheet,
   useWindowDimensions,
   Alert,
+  Animated,
+  PanResponder,
 } from 'react-native';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import * as Location from 'expo-location';
@@ -25,6 +27,7 @@ import {
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [guidanceState, setGuidanceState] = useState<GuidanceState>('no-qr');
+  const [zoom, setZoom] = useState(0);
 
   const cameraRef = useRef<CameraView>(null);
   const isCapturing = useRef(false);
@@ -33,9 +36,53 @@ export default function ScanScreen() {
   const lastBoundsRef = useRef<BarcodeScanningResult['bounds'] | null>(null);
   const noQrTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const zoomRef = useRef(0);
+  const pinchStartDistanceRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef(0);
+  const zoomIndicatorOpacity = useRef(new Animated.Value(0)).current;
+  const zoomHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const { width: screenWidth } = useWindowDimensions();
   const QR_MIN_WIDTH = screenWidth * QR_MIN_WIDTH_FRACTION;
   const QR_MAX_WIDTH = screenWidth * QR_MAX_WIDTH_FRACTION;
+
+  function showZoomBadge() {
+    if (zoomHideTimerRef.current) clearTimeout(zoomHideTimerRef.current);
+    zoomIndicatorOpacity.setValue(1);
+    zoomHideTimerRef.current = setTimeout(() => {
+      Animated.timing(zoomIndicatorOpacity, { toValue: 0, duration: 500, useNativeDriver: true }).start();
+    }, 1200);
+  }
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (e) => e.nativeEvent.touches.length === 2,
+      onMoveShouldSetPanResponder: (e) => e.nativeEvent.touches.length === 2,
+      onPanResponderGrant: (e) => {
+        const t = e.nativeEvent.touches;
+        if (t.length >= 2) {
+          const dx = t[1].pageX - t[0].pageX;
+          const dy = t[1].pageY - t[0].pageY;
+          pinchStartDistanceRef.current = Math.sqrt(dx * dx + dy * dy);
+          pinchStartZoomRef.current = zoomRef.current;
+        }
+      },
+      onPanResponderMove: (e) => {
+        const t = e.nativeEvent.touches;
+        if (t.length < 2 || pinchStartDistanceRef.current === null) return;
+        const dx = t[1].pageX - t[0].pageX;
+        const dy = t[1].pageY - t[0].pageY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const scale = dist / pinchStartDistanceRef.current;
+        const newZoom = Math.min(1, Math.max(0, pinchStartZoomRef.current + (scale - 1) * 0.8));
+        zoomRef.current = newZoom;
+        setZoom(newZoom);
+        showZoomBadge();
+      },
+      onPanResponderRelease: () => { pinchStartDistanceRef.current = null; },
+      onPanResponderTerminate: () => { pinchStartDistanceRef.current = null; },
+    })
+  ).current;
 
   const scheduleNoQrReset = useCallback(() => {
     if (noQrTimerRef.current) clearTimeout(noQrTimerRef.current);
@@ -142,7 +189,10 @@ export default function ScanScreen() {
   );
 
   useEffect(() => {
-    return () => { if (noQrTimerRef.current) clearTimeout(noQrTimerRef.current); };
+    return () => {
+      if (noQrTimerRef.current) clearTimeout(noQrTimerRef.current);
+      if (zoomHideTimerRef.current) clearTimeout(zoomHideTimerRef.current);
+    };
   }, []);
 
   if (!permission) return <View style={styles.container} />;
@@ -162,12 +212,15 @@ export default function ScanScreen() {
     );
   }
 
+  const zoomLabel = `${(1 + zoom * 4).toFixed(1)}×`;
+
   return (
-    <View style={styles.container}>
+    <View style={styles.container} {...panResponder.panHandlers}>
       <CameraView
         ref={cameraRef}
         style={StyleSheet.absoluteFillObject}
         facing="back"
+        zoom={zoom}
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={!isCapturing.current ? handleBarcodeScanned : undefined}
       />
@@ -179,6 +232,9 @@ export default function ScanScreen() {
       >
         <Text style={styles.cancelText}>✕</Text>
       </TouchableOpacity>
+      <Animated.View style={[styles.zoomBadge, { opacity: zoomIndicatorOpacity }]}>
+        <Text style={styles.zoomBadgeText}>{zoomLabel}</Text>
+      </Animated.View>
     </View>
   );
 }
@@ -193,4 +249,6 @@ const styles = StyleSheet.create({
   cancelLink: { color: '#555', fontSize: 15, marginTop: 8 },
   cancelButton: { position: 'absolute', top: 60, right: 22, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   cancelText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  zoomBadge: { position: 'absolute', bottom: 48, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 20, paddingVertical: 6, paddingHorizontal: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
+  zoomBadgeText: { color: '#fff', fontSize: 16, fontWeight: '700', letterSpacing: 0.5 },
 });
