@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "QR Capture Assistant",
+    "slug": "qr-capture-assistant",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.everpass.qrcapture",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Camera is required to capture QR code evidence.",
+        "NSLocationWhenInUseUsageDescription": "Location helps record the venue address with your capture.",
+        "NSPhotoLibraryUsageDescription": "Photo library access is needed to save capture evidence."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#000000"
+      },
+      "package": "com.everpass.qrcapture",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Camera is required to capture QR code evidence."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Location helps record the venue address with your capture."
+        }
+      ]
+    ],
+    "scheme": "qr-capture",
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    }
+  }
+}
