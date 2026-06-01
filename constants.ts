@@ -17,3 +17,9 @@ export const SCAN_THROTTLE_MS = 100;
 
 // How long after losing QR detection before resetting guidance state (ms)
 export const NO_QR_RESET_DELAY_MS = 800;
+
+
+// Supabase — replace placeholder values with your project credentials
+// Settings → API in the Supabase dashboard
+export const SUPABASE_URL      = 'https://your-project.supabase.co';
+export const SUPABASE_ANON_KEY = 'your-anon-key';
