@@ -152,7 +152,7 @@ export default function ScanScreen() {
         return;
       }
 
-      if (qrWidth > QR_MAX_WIDTH_FRACTION) {
+      if (qrWidth > QR_MAX_WIDTH) {
         setGuidanceState('too-close');
         stableStartTime.current = null;
         lastBoundsRef.current = bounds;
