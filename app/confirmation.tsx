@@ -15,12 +15,12 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { getCaptureResult, clearCaptureResult } from '../store/captureStore';
-import { submitViaEmail } from '../utils/emailSubmit';
+import { submitCapture } from '../utils/apiSubmit';
 import { truncateQrData, isYouTubeUrl } from '../utils/qrValidation';
 
 export default function ConfirmationScreen() {
   const result = getCaptureResult();
-  const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'cancelled' | 'unavailable' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [shopperId, setShopperId] = useState('');
   const [siteId, setSiteId] = useState('');
   const shopperInputRef = useRef<TextInput>(null);
@@ -46,16 +46,19 @@ export default function ConfirmationScreen() {
 
   const canSubmit = shopperId.trim().length > 0 && siteId.trim().length > 0;
 
-  const handleSubmitEmail = async () => {
+  const handleSubmit = async () => {
     if (!canSubmit) return;
-    setEmailStatus('sending');
-    const status = await submitViaEmail(result, shopperId.trim(), siteId.trim());
-    setEmailStatus(status as typeof emailStatus);
-    if (status === 'unavailable') Alert.alert('Mail not available', 'No email app is configured on this device.');
-    else if (status === 'error') { Alert.alert('Email error', 'Could not open mail. Please try again.'); setEmailStatus('idle'); }
+    setStatus('submitting');
+    const result2 = await submitCapture(result, shopperId.trim(), siteId.trim());
+    if (result2 === 'success') {
+      setStatus('success');
+    } else {
+      setStatus('error');
+      Alert.alert('Submission failed', 'Could not submit. Please check your connection and try again.');
+    }
   };
 
-  const submitted = emailStatus === 'sent' || emailStatus === 'saved';
+  const submitted = status === 'success';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -69,7 +72,7 @@ export default function ConfirmationScreen() {
             <Text style={styles.successSubtitle}>{formattedTime}</Text>
           </View>
 
-          {/* Submission details — prominent, at the top */}
+          {/* Submission details */}
           <View style={styles.formCard}>
             <View style={styles.formTitleRow}>
               <View style={styles.formTitleDot} />
@@ -104,25 +107,28 @@ export default function ConfirmationScreen() {
             />
           </View>
 
-          {/* Submit / submitted */}
+          {/* Submit */}
           <View style={styles.submitRow}>
             {!submitted ? (
               <TouchableOpacity
-                style={[styles.emailButton, (!canSubmit || emailStatus === 'sending') && styles.emailButtonDisabled]}
-                onPress={handleSubmitEmail}
-                disabled={!canSubmit || emailStatus === 'sending'}
+                style={[styles.submitButton, (!canSubmit || status === 'submitting') && styles.submitButtonDisabled]}
+                onPress={handleSubmit}
+                disabled={!canSubmit || status === 'submitting'}
                 activeOpacity={0.85}
               >
-                {emailStatus === 'sending' ? (
+                {status === 'submitting' ? (
                   <ActivityIndicator color="#000" />
                 ) : (
-                  <Text style={styles.emailButtonText}>Submit via Email</Text>
+                  <Text style={styles.submitButtonText}>Submit</Text>
                 )}
               </TouchableOpacity>
             ) : (
               <View style={styles.submittedBanner}>
-                <Text style={styles.submittedText}>{emailStatus === 'sent' ? '✓ Evidence submitted' : '✓ Saved as draft'}</Text>
+                <Text style={styles.submittedText}>✓ Evidence submitted</Text>
               </View>
+            )}
+            {status === 'error' && (
+              <Text style={styles.errorHint}>Submission failed — check your connection and try again.</Text>
             )}
           </View>
 
@@ -168,13 +174,11 @@ export default function ConfirmationScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0A0A' },
   scroll: { padding: 20, paddingBottom: 40 },
-
   successHeader: { alignItems: 'center', marginBottom: 20, marginTop: 8 },
   successIcon: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#00CC44', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   successIconText: { color: '#000', fontSize: 26, fontWeight: '800' },
   successTitle: { color: '#FFF', fontSize: 24, fontWeight: '800', marginBottom: 4 },
   successSubtitle: { color: '#666', fontSize: 14 },
-
   formCard: { backgroundColor: '#141414', borderRadius: 16, padding: 20, marginBottom: 14, borderWidth: 1.5, borderColor: '#00CC44' },
   formTitleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   formTitleDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#00CC44', marginRight: 8 },
@@ -184,14 +188,13 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#1A1A1A', borderRadius: 10, borderWidth: 1, borderColor: '#2A2A2A', color: '#FFF', fontSize: 16, paddingHorizontal: 14, paddingVertical: 13 },
   inputFilled: { borderColor: '#00CC44' },
   fieldSpacer: { height: 14 },
-
   submitRow: { marginBottom: 20 },
-  emailButton: { backgroundColor: '#00CC44', borderRadius: 14, paddingVertical: 18, alignItems: 'center' },
-  emailButtonDisabled: { opacity: 0.35 },
-  emailButtonText: { color: '#000', fontSize: 17, fontWeight: '800' },
+  submitButton: { backgroundColor: '#00CC44', borderRadius: 14, paddingVertical: 18, alignItems: 'center' },
+  submitButtonDisabled: { opacity: 0.35 },
+  submitButtonText: { color: '#000', fontSize: 17, fontWeight: '800' },
   submittedBanner: { backgroundColor: '#0D2A1A', borderRadius: 14, paddingVertical: 18, alignItems: 'center', borderWidth: 1, borderColor: '#1A5C2E' },
   submittedText: { color: '#00CC44', fontSize: 16, fontWeight: '700' },
-
+  errorHint: { color: '#FF4444', fontSize: 13, textAlign: 'center', marginTop: 10 },
   captureImage: { width: '100%', height: 200, borderRadius: 14, backgroundColor: '#111', marginBottom: 16 },
   dataCard: { backgroundColor: '#141414', borderRadius: 14, padding: 18, marginBottom: 24, borderWidth: 1, borderColor: '#222' },
   dataRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
@@ -200,7 +203,6 @@ const styles = StyleSheet.create({
   ytBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '700' },
   dataValue: { color: '#DDD', fontSize: 14, lineHeight: 20, fontFamily: 'monospace' },
   divider: { height: 1, backgroundColor: '#222', marginVertical: 14 },
-
   secondaryActions: { gap: 10 },
   scanAgainButton: { backgroundColor: '#1A1A1A', borderRadius: 14, paddingVertical: 16, alignItems: 'center', borderWidth: 1, borderColor: '#2A2A2A' },
   scanAgainText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
