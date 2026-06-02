@@ -21,5 +21,5 @@ export const NO_QR_RESET_DELAY_MS = 800;
 
 // Supabase — replace placeholder values with your project credentials
 // Settings → API in the Supabase dashboard
-export const SUPABASE_URL      = 'https://your-project.supabase.co';
-export const SUPABASE_ANON_KEY = 'your-anon-key';
+export const SUPABASE_URL      = 'https://wypmnubpsvhhskjytuwy.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_uiYIlz216R-gA5kaADsYFw_3IpG1ACk';
