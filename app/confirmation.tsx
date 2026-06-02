@@ -24,6 +24,7 @@ export default function ConfirmationScreen() {
   const [shopperId, setShopperId] = useState('');
   const [siteId, setSiteId] = useState('');
   const shopperInputRef = useRef<TextInput>(null);
+  const siteInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     if (!result) router.replace('/');
@@ -37,11 +38,10 @@ export default function ConfirmationScreen() {
   if (!result) return null;
 
   const { imageUri, qrData, timestamp, location } = result;
-  const captureDate = new Date(timestamp);
   const isYT = isYouTubeUrl(qrData);
-
-  const formattedTime = captureDate.toLocaleString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  const formattedTime = new Date(timestamp).toLocaleString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
   });
 
   const canSubmit = shopperId.trim().length > 0 && siteId.trim().length > 0;
@@ -49,8 +49,8 @@ export default function ConfirmationScreen() {
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setStatus('submitting');
-    const result2 = await submitCapture(result, shopperId.trim(), siteId.trim());
-    if (result2 === 'success') {
+    const res = await submitCapture(result, shopperId.trim(), siteId.trim());
+    if (res === 'success') {
       setStatus('success');
     } else {
       setStatus('error');
@@ -63,51 +63,47 @@ export default function ConfirmationScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
-          {/* Success header */}
-          <View style={styles.successHeader}>
-            <View style={styles.successIcon}><Text style={styles.successIconText}>✓</Text></View>
-            <Text style={styles.successTitle}>QR Code Captured</Text>
-            <Text style={styles.successSubtitle}>{formattedTime}</Text>
+          {/* Capture confirmed badge */}
+          <View style={styles.capturedBadge}>
+            <View style={styles.capturedDot} />
+            <Text style={styles.capturedText}>QR Captured — {formattedTime}</Text>
           </View>
 
-          {/* Submission details */}
-          <View style={styles.formCard}>
-            <View style={styles.formTitleRow}>
-              <View style={styles.formTitleDot} />
-              <Text style={styles.formTitle}>SUBMISSION DETAILS</Text>
-            </View>
-            <Text style={styles.formHint}>Fill in both fields to enable submit</Text>
-            <Text style={styles.formLabel}>SHOPPER ID</Text>
-            <TextInput
-              ref={shopperInputRef}
-              style={[styles.input, shopperId.trim().length > 0 && styles.inputFilled]}
-              value={shopperId}
-              onChangeText={setShopperId}
-              placeholder="Enter your Shopper ID"
-              placeholderTextColor="#555"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="next"
-              editable={!submitted}
-            />
-            <View style={styles.fieldSpacer} />
-            <Text style={styles.formLabel}>SITE ID</Text>
-            <TextInput
-              style={[styles.input, siteId.trim().length > 0 && styles.inputFilled]}
-              value={siteId}
-              onChangeText={setSiteId}
-              placeholder="Enter your Site ID"
-              placeholderTextColor="#555"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="done"
-              editable={!submitted}
-            />
-          </View>
+          {/* ── SHOPPER ID ── */}
+          <Text style={styles.fieldLabel}>SHOPPER ID</Text>
+          <TextInput
+            ref={shopperInputRef}
+            style={[styles.fieldInput, shopperId.trim().length > 0 && styles.fieldInputFilled, submitted && styles.fieldInputDone]}
+            value={shopperId}
+            onChangeText={setShopperId}
+            placeholder="Enter your Shopper ID"
+            placeholderTextColor="#444"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="next"
+            onSubmitEditing={() => siteInputRef.current?.focus()}
+            editable={!submitted}
+          />
 
-          {/* Submit */}
+          {/* ── SITE ID ── */}
+          <Text style={[styles.fieldLabel, { marginTop: 16 }]}>SITE ID</Text>
+          <TextInput
+            ref={siteInputRef}
+            style={[styles.fieldInput, siteId.trim().length > 0 && styles.fieldInputFilled, submitted && styles.fieldInputDone]}
+            value={siteId}
+            onChangeText={setSiteId}
+            placeholder="Enter your Site ID"
+            placeholderTextColor="#444"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            editable={!submitted}
+          />
+
+          {/* ── SUBMIT ── */}
           <View style={styles.submitRow}>
             {!submitted ? (
               <TouchableOpacity
@@ -116,11 +112,9 @@ export default function ConfirmationScreen() {
                 disabled={!canSubmit || status === 'submitting'}
                 activeOpacity={0.85}
               >
-                {status === 'submitting' ? (
-                  <ActivityIndicator color="#000" />
-                ) : (
-                  <Text style={styles.submitButtonText}>Submit</Text>
-                )}
+                {status === 'submitting'
+                  ? <ActivityIndicator color="#000" />
+                  : <Text style={styles.submitButtonText}>Submit</Text>}
               </TouchableOpacity>
             ) : (
               <View style={styles.submittedBanner}>
@@ -130,11 +124,15 @@ export default function ConfirmationScreen() {
             {status === 'error' && (
               <Text style={styles.errorHint}>Submission failed — check your connection and try again.</Text>
             )}
+            {!submitted && !canSubmit && (
+              <Text style={styles.hintText}>Fill in both fields above to submit</Text>
+            )}
           </View>
 
-          {/* Capture evidence (secondary) */}
+          {/* ── CAPTURE IMAGE ── */}
           <Image source={{ uri: imageUri }} style={styles.captureImage} resizeMode="cover" />
 
+          {/* ── QR DATA ── */}
           <View style={styles.dataCard}>
             <View style={styles.dataRow}>
               <Text style={styles.dataLabel}>QR DATA</Text>
@@ -151,7 +149,7 @@ export default function ConfirmationScreen() {
             </>)}
           </View>
 
-          {/* Secondary actions */}
+          {/* ── SECONDARY ACTIONS ── */}
           <View style={styles.secondaryActions}>
             <TouchableOpacity
               style={styles.scanAgainButton}
@@ -173,28 +171,41 @@ export default function ConfirmationScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0A0A' },
-  scroll: { padding: 20, paddingBottom: 40 },
-  successHeader: { alignItems: 'center', marginBottom: 20, marginTop: 8 },
-  successIcon: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#00CC44', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  successIconText: { color: '#000', fontSize: 26, fontWeight: '800' },
-  successTitle: { color: '#FFF', fontSize: 24, fontWeight: '800', marginBottom: 4 },
-  successSubtitle: { color: '#666', fontSize: 14 },
-  formCard: { backgroundColor: '#141414', borderRadius: 16, padding: 20, marginBottom: 14, borderWidth: 1.5, borderColor: '#00CC44' },
-  formTitleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  formTitleDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#00CC44', marginRight: 8 },
-  formTitle: { color: '#00CC44', fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
-  formHint: { color: '#555', fontSize: 12, marginBottom: 16 },
-  formLabel: { color: '#888', fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 8 },
-  input: { backgroundColor: '#1A1A1A', borderRadius: 10, borderWidth: 1, borderColor: '#2A2A2A', color: '#FFF', fontSize: 16, paddingHorizontal: 14, paddingVertical: 13 },
-  inputFilled: { borderColor: '#00CC44' },
-  fieldSpacer: { height: 14 },
-  submitRow: { marginBottom: 20 },
+  scroll: { padding: 24, paddingBottom: 48 },
+
+  capturedBadge: { flexDirection: 'row', alignItems: 'center', marginBottom: 28, marginTop: 4 },
+  capturedDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#00CC44', marginRight: 8 },
+  capturedText: { color: '#666', fontSize: 13, fontWeight: '500' },
+
+  fieldLabel: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  fieldInput: {
+    backgroundColor: '#141414',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#2A2A2A',
+    color: '#FFF',
+    fontSize: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  fieldInputFilled: { borderColor: '#00CC44' },
+  fieldInputDone: { opacity: 0.6 },
+
+  submitRow: { marginTop: 24, marginBottom: 28 },
   submitButton: { backgroundColor: '#00CC44', borderRadius: 14, paddingVertical: 18, alignItems: 'center' },
   submitButtonDisabled: { opacity: 0.35 },
-  submitButtonText: { color: '#000', fontSize: 17, fontWeight: '800' },
+  submitButtonText: { color: '#000', fontSize: 18, fontWeight: '800', letterSpacing: 0.3 },
   submittedBanner: { backgroundColor: '#0D2A1A', borderRadius: 14, paddingVertical: 18, alignItems: 'center', borderWidth: 1, borderColor: '#1A5C2E' },
-  submittedText: { color: '#00CC44', fontSize: 16, fontWeight: '700' },
+  submittedText: { color: '#00CC44', fontSize: 17, fontWeight: '700' },
   errorHint: { color: '#FF4444', fontSize: 13, textAlign: 'center', marginTop: 10 },
+  hintText: { color: '#444', fontSize: 13, textAlign: 'center', marginTop: 10 },
+
   captureImage: { width: '100%', height: 200, borderRadius: 14, backgroundColor: '#111', marginBottom: 16 },
   dataCard: { backgroundColor: '#141414', borderRadius: 14, padding: 18, marginBottom: 24, borderWidth: 1, borderColor: '#222' },
   dataRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
@@ -203,6 +214,7 @@ const styles = StyleSheet.create({
   ytBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '700' },
   dataValue: { color: '#DDD', fontSize: 14, lineHeight: 20, fontFamily: 'monospace' },
   divider: { height: 1, backgroundColor: '#222', marginVertical: 14 },
+
   secondaryActions: { gap: 10 },
   scanAgainButton: { backgroundColor: '#1A1A1A', borderRadius: 14, paddingVertical: 16, alignItems: 'center', borderWidth: 1, borderColor: '#2A2A2A' },
   scanAgainText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
